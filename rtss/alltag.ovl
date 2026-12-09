@@ -11,9 +11,9 @@ LockUserSettings=1
 EmbeddedImage=
 PingAddr=
 [General]
-Sources=23
+Sources=24
 Tables=1
-Layers=10
+Layers=11
 [Source0]
 Name=CPU usage
 Units=%
@@ -186,11 +186,18 @@ ObjectName=Prozessorinformationen
 InstanceName=_Total
 CounterName=Prozessorauslastung
 Dynamic=0
+[Source23]
+Name=CPU usage max
+Units=%
+Format=
+Formula=
+Provider=HAL
+ID=CPU usage max
 [Table0]
 Name=AlltagTable
 ValueAlignment=-3
 UnitsAlignment=3
-Lines=5
+Lines=6
 Line0Name=CPU
 Line0Color=00A0FF
 Line0Cells=4
@@ -200,128 +207,142 @@ Line0Cell1Source=CPU temperature
 Line0Cell1Color=FFFF00,70,85,FF0000,85,(CPU temperature,1)
 Line0Cell2Source=CPU power
 Line0Cell3Source=CPU clock
-Line1Name=GPU
-Line1Color=00C000
-Line1Cells=4
-Line1Cell0Source=GPU1 usage
-Line1Cell0Color=FFFF00,90,98,FF0000,98,(GPU1 usage,1)
-Line1Cell1Source=GPU1 temperature
-Line1Cell1Color=FFFF00,70,83,FF0000,83,(GPU1 temperature,1)
-Line1Cell2Source=GPU1 power
-Line1Cell3Source=GPU1 clock
-Line2Name=VRAM
+Line1Name=CPU Kern max
+Line1Color=00A0FF
+Line1Cells=1
+Line1Cell0Source=CPU usage max
+Line1Cell0Color=FFFF00,85,98,FF0000,98,(CPU usage max,1)
+Line2Name=GPU
 Line2Color=00C000
-Line2Cells=3
-Line2Cell0Source=GPU1 memory usage percent
-Line2Cell0Color=FFFF00,80,95,FF0000,95,(GPU1 memory usage percent,1)
-Line2Cell1Source=GPU1 memory temperature
-Line2Cell1Color=FFFF00,85,95,FF0000,95,(GPU1 memory temperature,1)
-Line2Cell2Source=GPU1 memory usage
-Line3Name=RAM
-Line3Color=C080FF
+Line2Cells=4
+Line2Cell0Source=GPU1 usage
+Line2Cell0Color=FFFF00,90,98,FF0000,98,(GPU1 usage,1)
+Line2Cell1Source=GPU1 temperature
+Line2Cell1Color=FFFF00,70,83,FF0000,83,(GPU1 temperature,1)
+Line2Cell2Source=GPU1 power
+Line2Cell3Source=GPU1 clock
+Line3Name=VRAM
+Line3Color=00C000
 Line3Cells=3
-Line3Cell0Source=RAM usage percent
-Line3Cell0Color=FFFF00,80,95,FF0000,95,(RAM usage percent,1)
-Line3Cell1Text=
-Line3Cell2Source=RAM usage
-Line4Name=GPU FAN
-Line4Color=00C000
+Line3Cell0Source=GPU1 memory usage percent
+Line3Cell0Color=FFFF00,80,95,FF0000,95,(GPU1 memory usage percent,1)
+Line3Cell1Source=GPU1 memory temperature
+Line3Cell1Color=FFFF00,85,95,FF0000,95,(GPU1 memory temperature,1)
+Line3Cell2Source=GPU1 memory usage
+Line4Name=RAM
+Line4Color=C080FF
 Line4Cells=3
-Line4Cell0Source=GPU1 fan speed
+Line4Cell0Source=RAM usage percent
+Line4Cell0Color=FFFF00,80,95,FF0000,95,(RAM usage percent,1)
 Line4Cell1Text=
-Line4Cell2Source=GPU1 fan tachometer
+Line4Cell2Source=RAM usage
+Line5Name=GPU-Fan
+Line5Color=00C000
+Line5Cells=3
+Line5Cell0Source=GPU1 fan speed
+Line5Cell1Text=
+Line5Cell2Source=GPU1 fan tachometer
 [Layer0]
 Name=Background
 Text=
 PositionX=0
 PositionY=0
 ExtentX=-30
-ExtentY=-10
+ExtentY=-11
 ExtentOrigin=0
 FixedAlignment=1
 BgndColor=80000000
 [Layer1]
-Name=Framerate
-Text=<FR> FPS
+Name=Title
+Text=SYSTEMMONITOR
 PositionX=0
 PositionY=0
-ExtentX=-12
-ExtentY=-2
+ExtentX=-15
+ExtentY=-1
 ExtentOrigin=0
-Size=200
-TextColor=FF0000,,30,FF0000,30,45,FFFF00,45,60,FFFFFF,60,(Framerate,1)
+TextColor=A0A0A0
 [Layer2]
 Name=Time
 Text=%Time24%
-PositionX=-12
+PositionX=-15
 PositionY=0
-ExtentX=-18
+ExtentX=-15
 ExtentY=-1
 ExtentOrigin=2
 TextColor=FFFFFF
 [Layer3]
-Name=Frametime
-Text=<FT> ms
-PositionX=-12
-PositionY=-1
-ExtentX=-18
-ExtentY=-1
-ExtentOrigin=2
-TextColor=FF8080
-[Layer4]
 Name=Sensors
 Text=<TT=AlltagTable>
 PositionX=0
-PositionY=-2
+PositionY=-1
 ExtentX=-30
-ExtentY=-5
+ExtentY=-6
 ExtentOrigin=0
 FixedAlignment=1
 TextColor=FFFFFF
-[Layer5]
+[Layer4]
 Name=CPU fan
 VisibilitySource=HasCpuFan
-Text=CPU-Lüfter %CPU fan% RPM
+Text=CPU-Fan %CPU fan% RPM
 PositionX=0
 PositionY=-7
 ExtentX=-15
 ExtentY=-1
 ExtentOrigin=0
 TextColor=00A0FF
-[Layer6]
+[Layer5]
 Name=Case fan
 VisibilitySource=HasCaseFan
-Text=Gehäuse %Case fan% RPM
+Text=Case-Fan %Case fan% RPM
 PositionX=-15
 PositionY=-7
 ExtentX=-15
 ExtentY=-1
 ExtentOrigin=2
 TextColor=C0C0C0
-[Layer7]
-Name=Frametime graph
-Text=<G=Frametime,0,0,1,0,100,0>
+[Layer6]
+Name=CPU usage graph
+Text=<G=CPU usage,0,0,1,0,100,11>
 PositionX=0
 PositionY=-8
-ExtentX=-30
-ExtentY=-2
+ExtentX=-15
+ExtentY=-3
 ExtentOrigin=0
-TextColor=FF8080
-[Layer8]
-Name=Process
-Text=<API> <RES>
+TextColor=8000A0FF
+[Layer7]
+Name=CPU usage graph label
+Text=CPU-Last
 PositionX=0
 PositionY=-8
-ExtentX=-30
+ExtentX=-15
 ExtentY=-1
 ExtentOrigin=0
 Size=75
-TextColor=FF8080
+TextColor=00A0FF
+[Layer8]
+Name=GPU usage graph
+Text=<G=GPU1 usage,0,0,1,0,100,11>
+PositionX=-15
+PositionY=-8
+ExtentX=-15
+ExtentY=-3
+ExtentOrigin=0
+TextColor=8000C000
 [Layer9]
+Name=GPU usage graph label
+Text=GPU-Last
+PositionX=-15
+PositionY=-8
+ExtentX=-15
+ExtentY=-1
+ExtentOrigin=0
+Size=75
+TextColor=00C000
+[Layer10]
 Name=Cursor position placeholder
 Text=" \b"
 PositionX=0
-PositionY=-10
+PositionY=-11
 ExtentX=0
 ExtentY=0
 ExtentOrigin=0

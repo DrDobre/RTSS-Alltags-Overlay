@@ -1,7 +1,13 @@
-// OverlayFenster: kleines, immer sichtbares OpenGL-Fenster, in das RivaTuner (RTSS)
-// sein On-Screen-Display zeichnen kann - auch ohne laufendes Spiel.
+// OverlayFenster: zeigt das On-Screen-Display von RivaTuner (RTSS) auf dem Desktop an,
+// auch ohne laufendes Spiel - skalierbar.
+//
+// Funktionsweise: RTSS kann nur in 3D-Programme zeichnen. Ein fast unsichtbares OpenGL-Fenster
+// fester Größe (GLHost) gibt RTSS eine Zeichenfläche. Einmal pro Sekunde wird dessen Bild
+// ausgelesen und im eigentlichen Anzeigefenster (OverlayForm) in der gewählten Größe dargestellt.
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -11,6 +17,8 @@ using Microsoft.Win32;
 
 static class Program
 {
+    [DllImport("user32")] static extern bool SetProcessDPIAware();
+
     [STAThread]
     static void Main()
     {
@@ -18,59 +26,157 @@ static class Program
         using (var mutex = new Mutex(true, "OverlayFenster_SingleInstance", out created))
         {
             if (!created) return;
+            try { SetProcessDPIAware(); } catch { }
             Application.EnableVisualStyles();
             Application.Run(new OverlayForm());
         }
     }
 }
 
-class OverlayForm : Form
+static class Native
 {
-    // ---- Win32 / OpenGL ----
     [StructLayout(LayoutKind.Sequential)]
-    struct PIXELFORMATDESCRIPTOR
+    public struct PIXELFORMATDESCRIPTOR
     {
         public ushort nSize, nVersion; public uint dwFlags; public byte iPixelType, cColorBits,
         cRedBits, cRedShift, cGreenBits, cGreenShift, cBlueBits, cBlueShift, cAlphaBits, cAlphaShift,
         cAccumBits, cAccumRedBits, cAccumGreenBits, cAccumBlueBits, cAccumAlphaBits, cDepthBits,
         cStencilBits, cAuxBuffers, iLayerType, bReserved; public uint dwLayerMask, dwVisibleMask, dwDamageMask;
     }
-    [StructLayout(LayoutKind.Sequential)]
-    struct DWM_BLURBEHIND { public uint dwFlags; public bool fEnable; public IntPtr hRgnBlur; public bool fTransitionOnMaximized; }
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int x, y; public POINT(int a, int b) { x = a; y = b; } }
+    [StructLayout(LayoutKind.Sequential)] public struct SIZE { public int cx, cy; public SIZE(int a, int b) { cx = a; cy = b; } }
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    public struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
 
-    [DllImport("user32")] static extern IntPtr GetDC(IntPtr h);
-    [DllImport("user32")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
-    [DllImport("user32")] static extern int GetWindowLong(IntPtr h, int i);
-    [DllImport("user32")] static extern int SetWindowLong(IntPtr h, int i, int v);
-    [DllImport("user32")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte a, uint f);
-    [DllImport("user32")] static extern bool ReleaseCapture();
-    [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
-    [DllImport("gdi32")] static extern int ChoosePixelFormat(IntPtr dc, ref PIXELFORMATDESCRIPTOR p);
-    [DllImport("gdi32")] static extern bool SetPixelFormat(IntPtr dc, int f, ref PIXELFORMATDESCRIPTOR p);
-    [DllImport("gdi32")] static extern bool SwapBuffers(IntPtr dc);
-    [DllImport("gdi32")] static extern IntPtr CreateRectRgn(int a, int b, int c, int d);
-    [DllImport("gdi32")] static extern bool DeleteObject(IntPtr o);
-    [DllImport("dwmapi")] static extern int DwmEnableBlurBehindWindow(IntPtr h, ref DWM_BLURBEHIND b);
-    [DllImport("opengl32")] static extern IntPtr wglCreateContext(IntPtr dc);
-    [DllImport("opengl32")] static extern bool wglMakeCurrent(IntPtr dc, IntPtr rc);
-    [DllImport("opengl32")] static extern bool wglDeleteContext(IntPtr rc);
-    [DllImport("opengl32")] static extern void glClearColor(float r, float g, float b, float a);
-    [DllImport("opengl32")] static extern void glClear(uint mask);
-    [DllImport("opengl32")] static extern void glViewport(int x, int y, int w, int h);
-    [DllImport("opengl32")] static extern void glFinish();
-    [DllImport("opengl32")] static extern bool wglSwapBuffers(IntPtr dc);
+    [DllImport("user32")] public static extern IntPtr GetDC(IntPtr h);
+    [DllImport("user32")] public static extern int ReleaseDC(IntPtr h, IntPtr dc);
+    [DllImport("user32")] public static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32")] public static extern int SetWindowLong(IntPtr h, int i, int v);
+    [DllImport("user32")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte a, uint f);
+    [DllImport("user32")] public static extern bool ReleaseCapture();
+    [DllImport("user32")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+    [DllImport("user32")] public static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst,
+        ref SIZE psize, IntPtr hdcSrc, ref POINT pprSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
+    [DllImport("gdi32")] public static extern int ChoosePixelFormat(IntPtr dc, ref PIXELFORMATDESCRIPTOR p);
+    [DllImport("gdi32")] public static extern bool SetPixelFormat(IntPtr dc, int f, ref PIXELFORMATDESCRIPTOR p);
+    [DllImport("gdi32")] public static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32")] public static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32")] public static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+    [DllImport("gdi32")] public static extern bool DeleteObject(IntPtr o);
+    [DllImport("opengl32")] public static extern IntPtr wglCreateContext(IntPtr dc);
+    [DllImport("opengl32")] public static extern bool wglMakeCurrent(IntPtr dc, IntPtr rc);
+    [DllImport("opengl32")] public static extern bool wglDeleteContext(IntPtr rc);
+    [DllImport("opengl32")] public static extern bool wglSwapBuffers(IntPtr dc);
+    [DllImport("opengl32")] public static extern void glClearColor(float r, float g, float b, float a);
+    [DllImport("opengl32")] public static extern void glClear(uint mask);
+    [DllImport("opengl32")] public static extern void glViewport(int x, int y, int w, int h);
+    [DllImport("opengl32")] public static extern void glReadBuffer(uint mode);
+    [DllImport("opengl32")] public static extern void glPixelStorei(uint p, int v);
+    [DllImport("opengl32")] public static extern void glFinish();
+    [DllImport("opengl32")] public static extern void glReadPixels(int x, int y, int w, int h, uint fmt, uint type, byte[] data);
 
-    const int GWL_EXSTYLE = -20;
-    const int WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000, WS_EX_TOOLWINDOW = 0x80,
-              WS_EX_TOPMOST = 0x8, WS_EX_NOACTIVATE = 0x08000000;
-    const int WM_NCLBUTTONDOWN = 0xA1, HTCAPTION = 2;
+    public const int GWL_EXSTYLE = -20;
+    public const int WS_EX_TRANSPARENT = 0x20, WS_EX_LAYERED = 0x80000, WS_EX_TOOLWINDOW = 0x80,
+                     WS_EX_TOPMOST = 0x8, WS_EX_NOACTIVATE = 0x08000000;
+}
 
+// Fast unsichtbares OpenGL-Fenster fester Größe, in das RTSS zeichnet.
+class GLHost : Form
+{
+    public const int BaseW = 540, BaseH = 380;
     IntPtr hdc, hglrc;
-    readonly System.Windows.Forms.Timer renderTimer = new System.Windows.Forms.Timer();
+    byte[] pixels = new byte[BaseW * BaseH * 4];
+
+    public GLHost()
+    {
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        Text = "OverlayFenster GL";
+        Bounds = new Rectangle(0, 0, BaseW, BaseH);
+        SetStyle(ControlStyles.Opaque | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint, true);
+    }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_LAYERED | Native.WS_EX_TRANSPARENT;
+            cp.ClassStyle |= 0x20; // CS_OWNDC
+            return cp;
+        }
+    }
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override void OnPaintBackground(PaintEventArgs e) { }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Native.SetLayeredWindowAttributes(Handle, 0, 1, 0x2); // praktisch unsichtbar, RTSS zeichnet trotzdem
+        hdc = Native.GetDC(Handle);
+        var pfd = new Native.PIXELFORMATDESCRIPTOR
+        {
+            nSize = (ushort)Marshal.SizeOf(typeof(Native.PIXELFORMATDESCRIPTOR)), nVersion = 1,
+            dwFlags = 0x4 | 0x20 | 0x1, // DRAW_TO_WINDOW | SUPPORT_OPENGL | DOUBLEBUFFER
+            iPixelType = 0, cColorBits = 32, cAlphaBits = 8
+        };
+        Native.SetPixelFormat(hdc, Native.ChoosePixelFormat(hdc, ref pfd), ref pfd);
+        hglrc = Native.wglCreateContext(hdc);
+        Native.wglMakeCurrent(hdc, hglrc);
+    }
+
+    // Ein Bild ausgeben (RTSS zeichnet beim Swap hinein) und das Ergebnis auslesen.
+    public Bitmap RenderAndGrab()
+    {
+        if (hglrc == IntPtr.Zero) return null;
+        Native.wglMakeCurrent(hdc, hglrc);
+        Native.glViewport(0, 0, BaseW, BaseH);
+        Native.glClearColor(0, 0, 0, 0);
+        Native.glClear(0x4000);
+        Native.wglSwapBuffers(hdc);
+        Native.glFinish();
+        Native.glReadBuffer(0x404); // GL_FRONT: enthält jetzt das RTSS-Overlay
+        Native.glPixelStorei(0x0D05, 1); // GL_PACK_ALIGNMENT
+        Native.glReadPixels(0, 0, BaseW, BaseH, 0x80E1, 0x1401, pixels); // GL_BGRA, GL_UNSIGNED_BYTE
+
+        var bmp = new Bitmap(BaseW, BaseH, PixelFormat.Format32bppPArgb);
+        var data = bmp.LockBits(new Rectangle(0, 0, BaseW, BaseH), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+        var row = new byte[BaseW * 4];
+        for (int y = 0; y < BaseH; y++)
+        {
+            Buffer.BlockCopy(pixels, (BaseH - 1 - y) * BaseW * 4, row, 0, row.Length); // OpenGL ist unten-oben
+            for (int i = 0; i < row.Length; i += 4)
+            {
+                byte a = row[i + 3]; // vorgemultipliziert: Farbe darf Alpha nicht überschreiten
+                if (row[i] > a) row[i] = a;
+                if (row[i + 1] > a) row[i + 1] = a;
+                if (row[i + 2] > a) row[i + 2] = a;
+            }
+            Marshal.Copy(row, 0, data.Scan0 + y * data.Stride, row.Length);
+        }
+        bmp.UnlockBits(data);
+        return bmp;
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        if (hglrc != IntPtr.Zero) { Native.wglMakeCurrent(IntPtr.Zero, IntPtr.Zero); Native.wglDeleteContext(hglrc); }
+        if (hdc != IntPtr.Zero) Native.ReleaseDC(Handle, hdc);
+        base.OnFormClosed(e);
+    }
+}
+
+// Sichtbares, skalierbares Anzeigefenster mit Tray-Menü.
+class OverlayForm : Form
+{
+    readonly GLHost gl = new GLHost();
+    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     readonly NotifyIcon tray = new NotifyIcon();
     ToolStripMenuItem miClickThrough, miAutostart;
     bool clickThrough = true;
-    float bgAlpha = 0f; // 0 = durchsichtig, 1 = schwarz
+    bool blackBg = false;
+    float scale = 1.0f;
     readonly string iniPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "OverlayFenster.ini");
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -79,92 +185,100 @@ class OverlayForm : Form
         Text = "OverlayFenster";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
         StartPosition = FormStartPosition.Manual;
-        BackColor = Color.Black;
-        SetStyle(ControlStyles.Opaque | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint, true);
-
         var wa = Screen.PrimaryScreen.WorkingArea;
-        Bounds = new Rectangle(wa.Left + 10, wa.Top + 10, 540, 380);
+        Location = new Point(wa.Left + 10, wa.Top + 10);
         LoadSettings();
+        Size = ScaledSize();
 
         BuildTray();
-        renderTimer.Interval = 1000; // 1 Bild/s spart Leistung, RTSS aktualisiert die Werte ohnehin 1x/s
-        renderTimer.Tick += delegate { RenderFrame(); };
+        timer.Interval = 1000; // 1 Bild/s spart Leistung, RTSS aktualisiert die Werte ohnehin 1x/s
+        timer.Tick += delegate { UpdateOverlay(); };
         MouseDown += OnDragMouseDown;
     }
+
+    Size ScaledSize() { return new Size((int)(GLHost.BaseW * scale), (int)(GLHost.BaseH * scale)); }
 
     protected override CreateParams CreateParams
     {
         get
         {
             var cp = base.CreateParams;
-            cp.ExStyle |= WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE;
-            cp.ClassStyle |= 0x20; // CS_OWNDC
+            cp.ExStyle |= Native.WS_EX_TOOLWINDOW | Native.WS_EX_TOPMOST | Native.WS_EX_NOACTIVATE | Native.WS_EX_LAYERED;
             return cp;
         }
     }
-
     protected override bool ShowWithoutActivation { get { return true; } }
 
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        // Per-Pixel-Transparenz über DWM (funktioniert unter Windows 10/11 mit OpenGL)
-        IntPtr rgn = CreateRectRgn(0, 0, -1, -1);
-        var bb = new DWM_BLURBEHIND { dwFlags = 0x1 | 0x2, fEnable = true, hRgnBlur = rgn };
-        DwmEnableBlurBehindWindow(Handle, ref bb);
-        DeleteObject(rgn);
-
-        hdc = GetDC(Handle);
-        var pfd = new PIXELFORMATDESCRIPTOR
-        {
-            nSize = (ushort)Marshal.SizeOf(typeof(PIXELFORMATDESCRIPTOR)), nVersion = 1,
-            dwFlags = 0x4 | 0x20 | 0x1 | 0x8000, // DRAW_TO_WINDOW | SUPPORT_OPENGL | DOUBLEBUFFER | SUPPORT_COMPOSITION
-            iPixelType = 0, cColorBits = 32, cAlphaBits = 8, cDepthBits = 0
-        };
-        int fmt = ChoosePixelFormat(hdc, ref pfd);
-        SetPixelFormat(hdc, fmt, ref pfd);
-        hglrc = wglCreateContext(hdc);
-        wglMakeCurrent(hdc, hglrc);
+        TopMost = true;
         ApplyClickThrough();
-        renderTimer.Start();
+        PlaceGL();
+        gl.Show();
+        timer.Start();
     }
 
-    void RenderFrame()
+    void PlaceGL()
     {
-        if (hglrc == IntPtr.Zero) return;
-        wglMakeCurrent(hdc, hglrc);
-        glViewport(0, 0, ClientSize.Width, ClientSize.Height);
-        glClearColor(0, 0, 0, bgAlpha);
-        glClear(0x4000); // GL_COLOR_BUFFER_BIT
-        wglSwapBuffers(hdc);  // hier hängt sich RTSS ein und zeichnet das Overlay
+        // GL-Fenster liegt unsichtbar an der Position des Anzeigefensters (muss auf dem Bildschirm sein)
+        gl.Location = Location;
     }
 
-    protected override void OnPaint(PaintEventArgs e) { RenderFrame(); }
+    protected override void OnLocationChanged(EventArgs e) { base.OnLocationChanged(e); PlaceGL(); }
+
+    void UpdateOverlay()
+    {
+        using (var src = gl.RenderAndGrab())
+        {
+            if (src == null) return;
+            var sz = ScaledSize();
+            using (var dst = new Bitmap(sz.Width, sz.Height, PixelFormat.Format32bppPArgb))
+            {
+                using (var g = Graphics.FromImage(dst))
+                {
+                    g.Clear(blackBg ? Color.Black : Color.Transparent);
+                    g.CompositingMode = blackBg ? CompositingMode.SourceOver : CompositingMode.SourceCopy;
+                    g.InterpolationMode = scale == 1f ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(src, new Rectangle(0, 0, sz.Width, sz.Height));
+                }
+                Present(dst);
+            }
+        }
+    }
+
+    void Present(Bitmap bmp)
+    {
+        IntPtr screen = Native.GetDC(IntPtr.Zero);
+        IntPtr mem = Native.CreateCompatibleDC(screen);
+        IntPtr hbmp = bmp.GetHbitmap(Color.FromArgb(0));
+        IntPtr old = Native.SelectObject(mem, hbmp);
+        var size = new Native.SIZE(bmp.Width, bmp.Height);
+        var src = new Native.POINT(0, 0);
+        var dst = new Native.POINT(Left, Top);
+        var blend = new Native.BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = 255, AlphaFormat = 1 };
+        Native.UpdateLayeredWindow(Handle, screen, ref dst, ref size, mem, ref src, 0, ref blend, 2);
+        Native.SelectObject(mem, old);
+        Native.DeleteObject(hbmp);
+        Native.DeleteDC(mem);
+        Native.ReleaseDC(IntPtr.Zero, screen);
+    }
 
     void ApplyClickThrough()
     {
-        int ex = GetWindowLong(Handle, GWL_EXSTYLE);
-        if (clickThrough)
-        {
-            ex |= WS_EX_LAYERED | WS_EX_TRANSPARENT;
-            SetWindowLong(Handle, GWL_EXSTYLE, ex);
-            SetLayeredWindowAttributes(Handle, 0, 255, 0x2); // LWA_ALPHA, voll sichtbar
-        }
-        else
-        {
-            ex &= ~(WS_EX_LAYERED | WS_EX_TRANSPARENT);
-            SetWindowLong(Handle, GWL_EXSTYLE, ex);
-        }
+        int ex = Native.GetWindowLong(Handle, Native.GWL_EXSTYLE);
+        if (clickThrough) ex |= Native.WS_EX_TRANSPARENT; else ex &= ~Native.WS_EX_TRANSPARENT;
+        Native.SetWindowLong(Handle, Native.GWL_EXSTYLE, ex);
         if (miClickThrough != null) miClickThrough.Checked = clickThrough;
     }
 
     void OnDragMouseDown(object s, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left || clickThrough) return;
-        ReleaseCapture();
-        SendMessage(Handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, IntPtr.Zero);
+        Native.ReleaseCapture();
+        Native.SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); // WM_NCLBUTTONDOWN, HTCAPTION
         SaveSettings();
     }
 
@@ -185,19 +299,18 @@ class OverlayForm : Form
         menu.Items.Add(pos);
 
         var size = new ToolStripMenuItem("Größe");
-        size.DropDownItems.Add("Normal", null, delegate { Resize2(540, 380); });
-        size.DropDownItems.Add("Groß", null, delegate { Resize2(680, 480); });
-        
-        size.DropDownItems.Add("Sehr groß", null, delegate { Resize2(840, 600); });
+        size.DropDownItems.Add("Klein (75 %)", null, delegate { SetScale(0.75f); });
+        size.DropDownItems.Add("Normal (100 %)", null, delegate { SetScale(1.0f); });
+        size.DropDownItems.Add("Groß (150 %)", null, delegate { SetScale(1.5f); });
+        size.DropDownItems.Add("Sehr groß (200 %)", null, delegate { SetScale(2.0f); });
         menu.Items.Add(size);
 
         var bg = new ToolStripMenuItem("Hintergrund");
-        bg.DropDownItems.Add("Durchsichtig", null, delegate { bgAlpha = 0f; SaveSettings(); });
-        bg.DropDownItems.Add("Schwarz", null, delegate { bgAlpha = 1f; SaveSettings(); });
+        bg.DropDownItems.Add("Durchsichtig", null, delegate { blackBg = false; SaveSettings(); UpdateOverlay(); });
+        bg.DropDownItems.Add("Schwarz", null, delegate { blackBg = true; SaveSettings(); UpdateOverlay(); });
         menu.Items.Add(bg);
 
-        var vis = new ToolStripMenuItem("Ein-/Ausblenden", null, delegate { Visible = !Visible; });
-        menu.Items.Add(vis);
+        menu.Items.Add(new ToolStripMenuItem("Ein-/Ausblenden", null, delegate { Visible = !Visible; }));
 
         miAutostart = new ToolStripMenuItem("Mit Windows starten", null, delegate { ToggleAutostart(); });
         miAutostart.Checked = IsAutostart();
@@ -227,16 +340,24 @@ class OverlayForm : Form
         return Icon.FromHandle(bmp.GetHicon());
     }
 
-    void Snap(int corner)
+    void SetScale(float s)
     {
-        var wa = Screen.FromControl(this).WorkingArea;
-        int x = (corner == 1 || corner == 3) ? wa.Right - Width - 10 : wa.Left + 10;
-        int y = (corner == 2 || corner == 3) ? wa.Bottom - Height - 10 : wa.Top + 10;
-        Location = new Point(x, y);
+        scale = s;
+        Size = ScaledSize();
         SaveSettings();
+        UpdateOverlay();
     }
 
-    void Resize2(int w, int h) { Size = new Size(w, h); SaveSettings(); }
+    void Snap(int corner)
+    {
+        var wa = Screen.FromPoint(Location).WorkingArea;
+        var sz = ScaledSize();
+        int x = (corner == 1 || corner == 3) ? wa.Right - sz.Width - 10 : wa.Left + 10;
+        int y = (corner == 2 || corner == 3) ? wa.Bottom - sz.Height - 10 : wa.Top + 10;
+        Location = new Point(x, y);
+        SaveSettings();
+        UpdateOverlay();
+    }
 
     bool IsAutostart()
     {
@@ -260,7 +381,7 @@ class OverlayForm : Form
         if (!File.Exists(iniPath)) return;
         try
         {
-            int x = Left, y = Top, w = Width, h = Height;
+            int x = Left, y = Top;
             foreach (var line in File.ReadAllLines(iniPath))
             {
                 var p = line.Split(new[] { '=' }, 2);
@@ -268,15 +389,14 @@ class OverlayForm : Form
                 string k = p[0].Trim(), v = p[1].Trim();
                 if (k == "X") x = int.Parse(v);
                 else if (k == "Y") y = int.Parse(v);
-                else if (k == "Width") w = int.Parse(v);
-                else if (k == "Height") h = int.Parse(v);
+                else if (k == "Scale") scale = float.Parse(v, CultureInfo.InvariantCulture);
                 else if (k == "ClickThrough") clickThrough = v == "1";
-                else if (k == "BgAlpha") bgAlpha = float.Parse(v, CultureInfo.InvariantCulture);
+                else if (k == "BlackBackground") blackBg = v == "1";
             }
-            var r = new Rectangle(x, y, w, h);
-            bool onScreen = false;
-            foreach (var s in Screen.AllScreens) if (s.WorkingArea.IntersectsWith(r)) onScreen = true;
-            if (onScreen) Bounds = r;
+            if (scale < 0.5f || scale > 3f) scale = 1f;
+            var r = new Rectangle(x, y, 100, 100);
+            foreach (var s in Screen.AllScreens)
+                if (s.WorkingArea.IntersectsWith(r)) { Location = new Point(x, y); break; }
         }
         catch { }
     }
@@ -286,9 +406,10 @@ class OverlayForm : Form
         try
         {
             File.WriteAllLines(iniPath, new[] {
-                "X=" + Left, "Y=" + Top, "Width=" + Width, "Height=" + Height,
+                "X=" + Left, "Y=" + Top,
+                "Scale=" + scale.ToString(CultureInfo.InvariantCulture),
                 "ClickThrough=" + (clickThrough ? "1" : "0"),
-                "BgAlpha=" + bgAlpha.ToString(CultureInfo.InvariantCulture) });
+                "BlackBackground=" + (blackBg ? "1" : "0") });
         }
         catch { }
     }
@@ -296,10 +417,9 @@ class OverlayForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         SaveSettings();
-        renderTimer.Stop();
+        timer.Stop();
         tray.Visible = false;
-        if (hglrc != IntPtr.Zero) { wglMakeCurrent(IntPtr.Zero, IntPtr.Zero); wglDeleteContext(hglrc); }
-        if (hdc != IntPtr.Zero) ReleaseDC(Handle, hdc);
+        gl.Close();
         base.OnFormClosed(e);
     }
 }

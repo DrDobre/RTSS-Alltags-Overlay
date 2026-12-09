@@ -4,16 +4,19 @@ Ein kompaktes Overlay für **RivaTuner Statistics Server (RTSS)** mit allen wich
 plus ein kleines Programm, das das Overlay **auch auf dem Desktop** anzeigt, also ohne laufendes Spiel.
 
 ```
-60 FPS                        14:32:05
-                               16.6 ms
-CPU      23 %   58 °C   65 W   4800 MHz
-GPU      97 %   66 °C  280 W   2700 MHz
-VRAM     54 %   70 °C   8.6 GB
-RAM      41 %           13.1 GB
-GPU FAN  45 %           1450 RPM
-CPU-Lüfter 1100 RPM    Gehäuse 900 RPM
-[ Frametime-Graph ]
+SYSTEMMONITOR                       14:32:05
+CPU          23 %   58 °C   65 W   4800 MHz
+CPU Kern max 41 %
+GPU          97 %   66 °C  280 W   2700 MHz
+VRAM         54 %   70 °C   8.6 GB
+RAM          41 %           13.1 GB
+GPU-Fan      45 %           1450 RPM
+CPU-Fan 1100 RPM          Case-Fan 900 RPM
+[ CPU-Last-Graph ]  [ GPU-Last-Graph ]
 ```
+
+Reiner Hardware-Monitor im Stil von HWiNFO: keine FPS oder Frametime, nur nützliche Systemwerte.
+„CPU Kern max“ zeigt den am stärksten ausgelasteten Kern und macht so Engpässe bei einem einzelnen Kern sichtbar.
 
 Werte färben sich gelb und dann rot, wenn es kritisch wird (z. B. CPU ab 70 °C / 85 °C, GPU ab 70 °C / 83 °C).
 
@@ -54,12 +57,11 @@ das immer im Vordergrund bleibt und in das RTSS sein Overlay zeichnet.
 3. Bedienung über das **Balken-Symbol im Infobereich** (rechte Maustaste):
    - **Durchklicken**: Mausklicks gehen durch das Fenster. Ausschalten, um es mit der Maus zu verschieben
    - **Position**: in eine der vier Ecken setzen
-   - **Größe**: mehr Platz für größere Overlays
+   - **Größe**: skaliert den Inhalt auf 75 %, 100 %, 150 % oder 200 %
    - **Hintergrund**: durchsichtig oder schwarz
    - **Mit Windows starten**, **Ein-/Ausblenden** (auch per Doppelklick aufs Symbol), **Beenden**
 
-Das Fenster zeichnet nur 1 Bild pro Sekunde und kostet praktisch keine Leistung.
-Die Anzeige „1 FPS“ ist deshalb normal. Im Spiel steht dort die echte Bildrate.
+Das Fenster aktualisiert sich einmal pro Sekunde und kostet praktisch keine Leistung.
 
 > Windows SmartScreen warnt eventuell beim ersten Start, weil die EXE nicht signiert ist
 > („Weitere Informationen“ → „Trotzdem ausführen“). Wer lieber selbst kompiliert: siehe unten.
@@ -79,7 +81,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /codepage:65001 /target:
 - **CPU-/Gehäuselüfter fehlen**: HWiNFO64 starten und *Shared Memory Support* aktivieren. Lüfternamen
   unterscheiden sich je Mainboard. Im Overlay Editor unter **Data sources** die Quellen „CPU fan“ /
   „Case fan“ per Doppelklick auf den richtigen Sensor umstellen (auch über *LibreHardwareMonitor* möglich).
-- **Overlay zu groß/klein**: Größe über den Regler *On-Screen Display zoom* in RTSS einstellen.
+- **Overlay zu groß/klein**: Im Desktop-Fenster über **Größe** im Tray-Menü. In Spielen über den Regler *On-Screen Display zoom* in RTSS.
 - **GPU FAN 0 %**: Viele Grafikkarten stoppen die Lüfter im Leerlauf, das ist normal.
 
 ## Lizenz
